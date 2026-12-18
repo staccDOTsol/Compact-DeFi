@@ -9,5 +9,6 @@ export const environment = {
   },
   solanaCluster: 'https://rpc.helius.xyz/?api-key=<REDACTED_HELIUS_API_KEY>',
   serverlessAPI: 'https://beta.compact-defi.xyz',
-  platformFeeCollector:'6X3oVE5Hq923M2UEJregoA7zLxuc2jXcJJegpy24pb2T'
+  platformFeeCollector:'6X3oVE5Hq923M2UEJregoA7zLxuc2jXcJJegpy24pb2T',
+  platformATAbSOLFeeCollector:'BKSiuLdsNrj6oqQCgSSVXhfraK4WdrC8t7mnYWcMcM13'
 };

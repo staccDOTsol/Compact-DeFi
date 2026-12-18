@@ -1,43 +1,35 @@
 import { IonicModule } from "@ionic/angular";
 import { CommonModule, DecimalPipe } from "@angular/common";
-import { NgModule } from "@angular/core";
+import { CUSTOM_ELEMENTS_SCHEMA, NgModule } from "@angular/core";
 import { FormsModule, ReactiveFormsModule } from "@angular/forms";
 import { HttpClientModule, HTTP_INTERCEPTORS } from "@angular/common/http";
 import { RouterModule } from "@angular/router";
-
+import { ScrollingModule } from '@angular/cdk/scrolling';
 
 // import pipes
-import { FilterPipe, SafePipe, ReversePipe } from "./pipes";
+import { FilterPipe, SafePipe, ReversePipe, SolConverterPipe } from "./pipes";
 
 // import componenets
 import {
   DataBoxComponent,
-  LogoComponent,
-  WalletNotConnectedStateComponent,
-  GoBackBtnComponent,
-  WalletConnectComponent,
-  WalletAdapterOptionsComponent,
-  WalletConnectedDropdownComponent,
-  LoaderComponent,
   SelectBoxComponent,
   SelectItemComponent,
   LabelLayoutComponent,
   NftPreviewComponent,
-  TransactionReviewComponent,
   ImagePlaceholderComponent,
   NftBurnComponent,
   NftListingComponent,
   NftSendComponent,
   ChartComponent,
-  StakeComponent,
+  StakeBoxComponent,
   ApyCalcComponent,
   SearchInputComponent,
   DappHeadComponent,
   IconTooltipComponent,
-  SettingsComponent,
-  OptionsPopupComponent,
   TabsComponent,
-  MessageBoxComponent
+  AssetsBalanceComponent,
+  LoaderComponent,
+  DefiTourComponent
 } from "./components";
 
 // // import directives
@@ -51,96 +43,90 @@ import {
 import { CustomInterceptor } from "../services";
 // import { TooltipModule } from "@cloudfactorydk/ng2-tooltip-directive";
 import { CopyTextDirective } from "./directives/copy-text.directive";
-import { TooltipModule } from "./components/tooltip/tooltip.module";
+import { TooltipModule } from "./layouts/tooltip/tooltip.module";
+import { WalletModule } from "./wallet.module";
+
+
+import { register } from 'swiper/element/bundle';
+register();
 @NgModule({
+  schemas: [ CUSTOM_ELEMENTS_SCHEMA],
   declarations: [
     FilterPipe,
     SafePipe,
     ReversePipe,
-    ReversePipe,
+    SolConverterPipe,
     DataBoxComponent,
-    LogoComponent,
-    GoBackBtnComponent,
-    WalletConnectComponent,
-    WalletAdapterOptionsComponent,
-    WalletConnectedDropdownComponent,
-    LoaderComponent,
     SelectBoxComponent,
     SelectItemComponent,
     LabelLayoutComponent,
     NftPreviewComponent,
-    TransactionReviewComponent,
     ImagePlaceholderComponent,
     NftBurnComponent,
     NftListingComponent,
     NftSendComponent,
     ChartComponent,
-    WalletNotConnectedStateComponent,
-    StakeComponent,
+    StakeBoxComponent,
     ApyCalcComponent,
     SearchInputComponent,
     CopyTextDirective,
     DappHeadComponent,
     IconTooltipComponent,
-    SettingsComponent,
-    OptionsPopupComponent,
     TabsComponent,
-    MessageBoxComponent
+    AssetsBalanceComponent,
+    DefiTourComponent
   ],
   imports: [
+    
+    LoaderComponent,
     CommonModule,
     FormsModule,
     ReactiveFormsModule,
     HttpClientModule,
     RouterModule,
     IonicModule,
-    TooltipModule
-    // TooltipModule,
-    
+    TooltipModule,
+    ScrollingModule,
+    WalletModule
   ],
   providers:[
     DecimalPipe,
     { provide: HTTP_INTERCEPTORS, useClass: CustomInterceptor, multi: true },
   ],
   exports: [
+    LoaderComponent,
     CommonModule,
     FormsModule,
     ReactiveFormsModule,
     HttpClientModule,
+    ScrollingModule,
     IonicModule,
     RouterModule,
     FilterPipe,
     SafePipe,
     ReversePipe,
+    SolConverterPipe,
     DataBoxComponent,
-    LogoComponent,
-    GoBackBtnComponent,
     TooltipModule,
-    WalletConnectComponent,
-    WalletAdapterOptionsComponent,
-    WalletConnectedDropdownComponent,
-    LoaderComponent,
+    WalletModule,
     SelectBoxComponent,
     SelectItemComponent,
     LabelLayoutComponent,
     NftPreviewComponent,
-    TransactionReviewComponent,
     ImagePlaceholderComponent,
     NftBurnComponent,
     NftListingComponent,
     NftSendComponent,
     ChartComponent,
-    WalletNotConnectedStateComponent,
-    StakeComponent,
+    DefiTourComponent,
+    StakeBoxComponent,
     ApyCalcComponent,
     SearchInputComponent,
     CopyTextDirective,
     DappHeadComponent,
     IconTooltipComponent,
-    SettingsComponent,
-    OptionsPopupComponent,
     TabsComponent,
-    MessageBoxComponent
+    AssetsBalanceComponent,
   ]
 })
 export class SharedModule {}

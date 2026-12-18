@@ -16,11 +16,6 @@ export const pages: any = [
       icon: 'grid-outline'
     },
     {
-      title: "NFT",
-      url: "nft-gallery",
-      icon: 'color-palette'
-    },
-    {
       title: "DeFi",
       icon: "cube-outline",
       url: "/defi",
@@ -38,7 +33,12 @@ export const pages: any = [
         {
           title: "NFT Liquidity",
           url: "/defi/nft-liquidity",
-          icon: 'swap-horizontal',
+          icon: 'umbrella-outline',
+        },
+        {
+          title: "lend-borrow",
+          url: "/defi/lend-borrow",
+          icon: 'cash-outline',
         },
       ]
     },
@@ -52,6 +52,11 @@ export const pages: any = [
     //   url: "vote-what-next",
     //   icon: 'rocket-outline',
     // },
+    {
+      title: "The Laboratory",
+      url: "the-laboratory",
+      icon: 'flask-sharp',
+    },
     {
       title: "stake with us",
       url: "stake-with-us",

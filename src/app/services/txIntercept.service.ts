@@ -6,7 +6,7 @@ import {
   getAssociatedTokenAddress,
   createAssociatedTokenAccountInstruction,
   TokenOwnerOffCurveError
-} from '../../../node_modules/@solana/spl-token';;
+} from 'node_modules/@solana/spl-token';;
 import {
   Authorized,
   AuthorizeStakeParams,
@@ -24,10 +24,10 @@ import {
   Transaction,
   TransactionBlockhashCtor,
   TransactionInstruction,
-  TransactionMessage,
   VersionedTransaction
 } from '@solana/web3.js';
 import { firstValueFrom, throwError } from 'rxjs';
+import va from '@vercel/analytics';
 import { StakeAccountExtended, toastData } from '../models';
 import { ToasterService, SolanaUtilsService, UtilsService } from './';
 import { PriorityFee } from '../models/priorityFee.model';
@@ -50,7 +50,7 @@ export class TxInterceptService {
     const toastData: toastData = {
       message: error.message,
       segmentClass: "toastError",
-
+      duration: 5000
     }
     this.toasterService.msg.next(toastData);
     return throwError(error);
@@ -95,7 +95,7 @@ export class TxInterceptService {
 
   }
 
-  public async transferStakeAccountAuth(stakePubkey: PublicKey, walletOwnerPk: PublicKey,newAuthorizedPubkey: PublicKey){
+  public async transferStakeAccountAuth(stakePubkey: PublicKey, walletOwnerPk: PublicKey, newAuthorizedPubkey: PublicKey,record?) {
     const authWithdraw: AuthorizeStakeParams = {
       stakePubkey,
       authorizedPubkey: walletOwnerPk,
@@ -109,10 +109,27 @@ export class TxInterceptService {
       stakeAuthorizationType: { index: 1 },
     }
     const transferAuthTx = [StakeProgram.authorize(authWithdraw), StakeProgram.authorize(authStake)];
-    return await this.sendTx(transferAuthTx, walletOwnerPk)
+    return await this.sendTx(transferAuthTx, walletOwnerPk,null,record)
   }
 
-  public async mergeStakeAccounts(walletOwnerPk: PublicKey, sourceStakePubKey: PublicKey[], targetStakePubkey: PublicKey) {
+  public async splitStakeAccounts(walletOwnerPk: PublicKey, targetStakePubKey: PublicKey, lamports: number,record?) {
+
+    // const newStakeAccount = (await this.createStakeAccount(0,walletOwnerPk)).newStakeAccount
+    // const stakeAccountData = await this.createStakeAccount(0, walletOwnerPk)
+    // const newStakeAcc: Keypair = stakeAccountData.newStakeAccount;
+    const newStakeAccount = new Keypair();
+    const splitAccount: Transaction =
+      StakeProgram.split({
+        stakePubkey: targetStakePubKey,
+        authorizedPubkey: walletOwnerPk,
+        splitStakePubkey: newStakeAccount.publicKey,
+        lamports
+      });
+
+
+    return await this.sendTx( [splitAccount], walletOwnerPk, [newStakeAccount],record)
+  }
+  public async mergeStakeAccounts(walletOwnerPk: PublicKey, sourceStakePubKey: PublicKey[], targetStakePubkey: PublicKey,record?) {
 
 
     const mergeAccounts: Transaction[] = sourceStakePubKey.map(sourceAcc => {
@@ -123,24 +140,24 @@ export class TxInterceptService {
       });
     })
 
-   return await this.sendTx(mergeAccounts, walletOwnerPk)
+    return await this.sendTx(mergeAccounts, walletOwnerPk,null,record)
   }
 
-  public async withdrawFromStakeAccount(stakeAccount: string, walletOwnerPk: PublicKey, lamports: number): Promise<void> {
+  public async withdrawFromStakeAccount(stakeAccount: string, walletOwnerPk: PublicKey, lamports: number): Promise<any> {
     const withdrawTx = StakeProgram.withdraw({
       stakePubkey: new PublicKey(stakeAccount),
       authorizedPubkey: walletOwnerPk,
       toPubkey: walletOwnerPk,
       lamports, // Withdraw the full balance at the time of the transaction
     });
-    // try {
-    //   const validTx = await this.prepTx(lamports, withdrawTx, walletOwnerPk)
-    //   if (validTx) {
-    this.sendTx([withdrawTx], walletOwnerPk)
-    //   }
-    // } catch (error) {
-    //   console.error(error)
-    // }
+    try {
+      //   const validTx = await this.prepTx(lamports, withdrawTx, walletOwnerPk)
+      //   if (validTx) {
+      return await this.sendTx([withdrawTx], walletOwnerPk)
+      // }
+    } catch (error) {
+      console.error(error)
+    }
   }
   async getOrCreateTokenAccountInstruction(mint: PublicKey, user: PublicKey, payer: PublicKey | null = null): Promise<TransactionInstruction | null> {
     try {
@@ -172,13 +189,13 @@ export class TxInterceptService {
         mintAddressPK,
         tokenAccountTargetPubkey,
         walletOwner,
-        amount,
+        amount * Math.pow(10, decimals),
         decimals,
         [],
         TOKEN_PROGRAM_ID
       )
       const instructions: TransactionInstruction[] = [ownerAta, targetAta, transferSplOrNft].filter(i => i !== null) as TransactionInstruction[];
-      this.sendTx(instructions, walletOwner)
+      return await this.sendTx(instructions, walletOwner)
     } catch (error) {
 
       const res = new TokenOwnerOffCurveError()
@@ -186,7 +203,26 @@ export class TxInterceptService {
       this._formatErrors(error)
     }
   }
-  public async delegate(lamportsToDelegate: number, walletOwnerPk: PublicKey, validatorVoteKey: string, lockuptime?: number) {
+  public createStakeAccount = async (lamportToSend: number, stakeAccountOwner: PublicKey, lockuptime?) => {
+
+    const fromPubkey = stakeAccountOwner;
+    const newStakeAccount = new Keypair();
+    const authorizedPubkey = stakeAccountOwner;
+    const authorized = new Authorized(authorizedPubkey, authorizedPubkey);
+    const lockup = new Lockup(lockuptime, 0, fromPubkey);
+    const lamports = lamportToSend;
+    const stakeAccountIns: CreateStakeAccountParams = {
+      fromPubkey,
+      stakePubkey: newStakeAccount.publicKey,
+      authorized,
+      lockup,
+      lamports
+    }
+    const newStakeAccountIns = StakeProgram.createAccount(stakeAccountIns)
+    return { newStakeAccountIns, newStakeAccount }
+  }
+
+  public async delegate(lamportsToDelegate: number, walletOwnerPk: PublicKey, validatorVoteKey: string, lockuptime?: number, record?) {
     const minimumAmount = await this.solanaUtilsService.connection.getMinimumBalanceForRentExemption(
       StakeProgram.space,
     );
@@ -194,26 +230,8 @@ export class TxInterceptService {
       return this._formatErrors({ message: `minimum size for stake account creation is: ${minimumAmount / LAMPORTS_PER_SOL} sol` })
     }
 
-    const createStakeAccount = async (lamportToSend: number, stakeAccountOwner: PublicKey) => {
-
-      const fromPubkey = stakeAccountOwner;
-      const newStakeAccount = new Keypair();
-      const authorizedPubkey = stakeAccountOwner;
-      const authorized = new Authorized(authorizedPubkey, authorizedPubkey);
-      // const lockup = new Lockup(lockuptime, 0, fromPubkey);
-      const lamports = lamportToSend;
-      const stakeAccountIns: CreateStakeAccountParams = {
-        fromPubkey,
-        stakePubkey: newStakeAccount.publicKey,
-        authorized,
-        // lockup,
-        lamports
-      }
-      const newStakeAccountIns = StakeProgram.createAccount(stakeAccountIns)
-      return { newStakeAccountIns, newStakeAccount }
-    }
     try {
-      const stakeAccountData = await createStakeAccount(lamportsToDelegate, walletOwnerPk)
+      const stakeAccountData = await this.createStakeAccount(lamportsToDelegate, walletOwnerPk, lockuptime)
       const stakeAcc: Keypair = stakeAccountData.newStakeAccount;
       const instruction: DelegateStakeParams = {
         stakePubkey: stakeAcc.publicKey,
@@ -224,12 +242,9 @@ export class TxInterceptService {
       const delegateTX: Transaction = StakeProgram.delegate(instruction);
 
       const stake: Transaction[] = [stakeAccIns, delegateTX]
-      const validTx = await this.prepTx(lamportsToDelegate, delegateTX, walletOwnerPk)
 
-
-      if (validTx) {
-        this.sendTx(stake, walletOwnerPk, [stakeAcc])
-      }
+        return await this.sendTx(stake, walletOwnerPk, [stakeAcc],record)
+ 
     } catch (error) {
       console.warn(error)
     }
@@ -237,7 +252,6 @@ export class TxInterceptService {
   }
   public delegateStakeAccount(stakeAcc: StakeAccountExtended, walletOwnerPk) {
     try {
-
       const instruction: DelegateStakeParams = {
         stakePubkey: new PublicKey(stakeAcc.addr),
         authorizedPubkey: walletOwnerPk,
@@ -276,16 +290,16 @@ export class TxInterceptService {
     }
     return null
   }
-  public async sendTx(txParam: (TransactionInstruction | Transaction)[], walletPk: PublicKey, extraSigners?: Keypair[] | Signer[]) {
+  public async sendTx(txParam: (TransactionInstruction | Transaction)[], walletPk: PublicKey, extraSigners?: Keypair[] | Signer[], record?:{message:string, data?:{}}) {
     try {
       const { lastValidBlockHeight, blockhash } = await this.solanaUtilsService.connection.getLatestBlockhash();
       const txArgs: TransactionBlockhashCtor = { feePayer: walletPk, blockhash, lastValidBlockHeight: lastValidBlockHeight }
       let transaction: Transaction = new Transaction(txArgs).add(...txParam);
       const priorityFeeInst = this._addPriorityFee(this._utilsService.priorityFee)
       if (priorityFeeInst?.length > 0) transaction.add(...priorityFeeInst)
-      
-      let signedTx = await firstValueFrom(this._walletStore.signTransaction(transaction));
-      if (extraSigners?.length > 0) signedTx.partialSign(...extraSigners);
+
+      let signedTx = await firstValueFrom(this._walletStore.signTransaction(transaction)) as Transaction;
+      if (extraSigners?.length > 0) signedTx.partialSign(...extraSigners)
 
       //LMT: check null signatures
       for (let i = 0; i < signedTx.signatures.length; i++) {
@@ -300,17 +314,62 @@ export class TxInterceptService {
         message: `Transaction Submitted`,
         btnText: `view on explorer`,
         segmentClass: "toastInfo",
-        duration: 10000,
+        duration: 5000,
         cb: () => window.open(url)
       }
       this.toasterService.msg.next(txSend)
       const config: BlockheightBasedTransactionConfirmationStrategy = {
         signature, blockhash, lastValidBlockHeight//.lastValidBlockHeight
       }
-      await this.solanaUtilsService.connection.confirmTransaction(config, 'finalized') //.confirmTransaction(txid, 'confirmed');
+      await this.solanaUtilsService.connection.confirmTransaction(config) //.confirmTransaction(txid, 'confirmed');
       const txCompleted: toastData = {
         message: 'Transaction Completed',
         segmentClass: "toastInfo"
+      }
+      if(record){
+        console.log(record);
+        
+        va.track(record.message, record.data)
+      }
+      this.toasterService.msg.next(txCompleted)
+
+      return signature
+
+    } catch (error) {
+      console.error(error)
+      this._formatErrors(error)
+      return null
+      // onMsg('transaction failed', 'error')
+    }
+  }
+  public async sendTxV2(txParam: VersionedTransaction, record?:{message:string, data:{}}) {
+    try {
+      const { lastValidBlockHeight, blockhash } = await this.solanaUtilsService.connection.getLatestBlockhash();
+
+      let signedTx = await firstValueFrom(this._walletStore.signTransaction(txParam));
+
+      const rawTransaction = signedTx.serialize({ requireAllSignatures: false });
+      const signature = await this.solanaUtilsService.connection.sendRawTransaction(rawTransaction);
+      const url = `${this._utilsService.explorer}/tx/${signature}?cluster=${environment.solanaEnv}`
+      const txSend: toastData = {
+        message: `Transaction Submitted`,
+        btnText: `view on explorer`,
+        segmentClass: "toastInfo",
+        duration: 5000,
+        cb: () => window.open(url)
+      }
+      this.toasterService.msg.next(txSend)
+      const config: BlockheightBasedTransactionConfirmationStrategy = {
+        signature, blockhash, lastValidBlockHeight//.lastValidBlockHeight
+      }
+      await this.solanaUtilsService.connection.confirmTransaction(config) //.confirmTransaction(txid, 'confirmed');
+      const txCompleted: toastData = {
+        message: 'Transaction Completed',
+        segmentClass: "toastInfo"
+      }
+
+      if(record){
+        va.track(record.message, record.data)
       }
       this.toasterService.msg.next(txCompleted)
 

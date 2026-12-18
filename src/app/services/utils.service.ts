@@ -38,6 +38,7 @@ export class UtilsService {
     this.renderer = this.factory.createRenderer(null, null);
     this.changeTheme(this._systemTheme.value);
   }
+  public serverlessAPI = location.hostname === "localhost" ? 'http://localhost:3000' : 'https://api.SolanaHub.app'
   private renderer: Renderer2;
   private _systemPair = new BehaviorSubject<string>('USD' as string);
   private _systemExplorer = new BehaviorSubject<string>(this.localStore.getData('explorer') || 'https://solana.fm' as string);
@@ -117,6 +118,7 @@ export class UtilsService {
     }
 
   }
+  public sleep = (delay: number) => new Promise((resolve) => setTimeout(resolve, delay))
   public numFormater(number: number): any {
     return Intl.NumberFormat('en-US', {
       notation: "compact",

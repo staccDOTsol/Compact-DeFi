@@ -11,8 +11,8 @@ import { StakePoolProvider, StakePoolStats } from '../stake-pool.model';
 import { depositSol, depositStake } from '@solana/spl-stake-pool';
 import { FormBuilder, FormControl, FormGroup, Validators } from '@angular/forms';
 import { StakePoolStoreService } from '../stake-pool-store.service';
-import va from '@vercel/analytics';
- 
+
+
 
 @Component({
   selector: 'app-stake-account-box',
@@ -78,7 +78,9 @@ export class StakeAccountBoxComponent implements OnInit {
 
     try {
       if (this.selectedProvider.poolName.toLowerCase() == 'marinade') {
-        const depositAccount: MarinadeResult.DepositStakeAccount = await  this._stakePoolStore.marinadeSDK.depositStakeAccount(stakeAccountPK,{directToValidatorVoteAddress:validatorVoteAccount});
+        const depositAccount: MarinadeResult.DepositStakeAccount = await this._stakePoolStore.marinadeSDK.depositStakeAccount(stakeAccountPK);
+      
+        
         const txIns: Transaction = depositAccount.transaction
         await this._txInterceptService.sendTx([txIns], this.wallet.publicKey);
       } else {
@@ -93,14 +95,13 @@ export class StakeAccountBoxComponent implements OnInit {
         if (validatorVoteAccount) {
           this.stakeCLS(depositTx, validatorVoteAccount)
         } else {
-   
-          await this._txInterceptService.sendTx(depositTx.instructions, this.wallet.publicKey, depositTx.signers);
-          va.track('liquid staking', { type: 'stake account' });
+          const record = {message:'liquid staking',data: { type: 'stake account' }}
+          await this._txInterceptService.sendTx(depositTx.instructions, this.wallet.publicKey, depositTx.signers,record);
+
         }
 
       }
     } catch (error) {
-      console.log(error)
       const toasterMessage: toastData = {
         message: error.toString().substring(6),
         segmentClass: "merinadeErr"
@@ -133,10 +134,10 @@ export class StakeAccountBoxComponent implements OnInit {
         programId: new PublicKey("MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr"),
         data: (new TextEncoder()).encode(memo) as Buffer
       })
-
-      const txId = await this._txInterceptService.sendTx([txs, memoInstruction], this.wallet.publicKey, txs.signers);
+      const record = {message:'liquid staking', data:{ validator: validatorVoteAccount || '' }}
+      const txId = await this._txInterceptService.sendTx([txs, memoInstruction], this.wallet.publicKey, txs.signers,record);
       await fetch(`https://stake.solblaze.org/api/v1/cls_stake?validator=${validator}&txid=${txId}`);
-      va.track('liquid staking', { type: `custom validator stake SOL ${validatorVoteAccount} using account` });
+
     } catch (error) {
       console.log(error)
       const toasterMessage: toastData = {

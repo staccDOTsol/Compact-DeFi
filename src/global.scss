@@ -129,28 +129,32 @@ a {
     line-height: 18px;
     color: var(--ion-text-color);
 }
-
+.global-usd-color {
+    color: var(--ion-color-tertiary);
+}
 .sub-strong {
     font-weight: 600;
-    font-size: 11px;
+    font-size: 13px;
     line-height: 16px;
 }
 
 .sub {
     font-weight: 300;
-    font-size: 11px;
+    font-size: 13px;
     line-height: 16px;
 }
 
 .ButtonText {
-    font-size: 12px;
+    font-size: 13px;
     font-weight: 500;
     line-height: 18px;
     letter-spacing: 0em;
     text-align: left;
 
 }
-
+.ion-color-primary{
+    color:var(--ion-color-primary);
+}
 .ion-color-primary.button-disabled {
     --ion-color-base: #092F4E !important;
 }
@@ -170,7 +174,7 @@ ion-button {
     }
 }
 
-ion-input,ion-select{
+ion-input{
     height: 41px;
 }
 ion-input,
@@ -178,25 +182,26 @@ ion-textarea,
 ion-select {
     border: 2px solid transparent;
     box-sizing: border-box;
+    min-height: 42px !important;
     border-radius: 4px;
     width: inherit;
     margin-bottom: 16px;
     text-transform: capitalize;
     width: 100%;
     background: var(--deep-background) !important;
-    --background: var(--deep-background) !important;
+    // --background: var(--deep-background) !important;
     --padding-start: 16px !important;
     --padding-end: 16px !important;
     padding-inline-start: 16px !important;
     --placeholder-color: white;
     --placeholder-opacity: 1 !important;
 
-    &.has-focus {
-        border: 2px solid var(--ion-color-primary);
+    &.has-focus, :host(.ion-valid) {
+        caret-color:var(--ion-color-primary) !important;
     }
 
     &.error {
-        border: 2px solid var(--ion-color-danger);
+        caret-color: var(--ion-color-danger);
     }
 
     &::placeholder {
@@ -217,7 +222,7 @@ textarea{
     --color: var(--ion-text-color);
     --background: var(--notif-background);
     --min-height: 50px;
-    --width: 280px;
+    --width: 310px;
     --box-shadow: 0px 4px 4px rgba(0, 0, 0, 0.25);
     --border-radius: 4px;
     font-size: 12px;
@@ -263,8 +268,33 @@ textarea{
     --width: 350px;
 }
 .merge-accounts-popup{
-    --width: 450px;
-    --height:550px;
+    --width: 400px;
+
+    --max-width:95%;
+}
+.stake-popup{
+    --width: 500px;
+
+    --max-width:95%;
+}
+.receive-assets-popup{
+    --width: 455px;
+
+    --max-width:95%;
+}
+.send-asset-popup{
+    --width: 455px;
+
+    --max-width:98%;
+}
+
+.lend-and-borrow-popup{
+    --width: 455px;
+    --max-width:98%;
+}
+
+.loyalty-points-popup{
+    --width: 1050px;
     --max-width:98%;
 }
 .tncPopup {
@@ -280,18 +310,4 @@ textarea{
     --width: 450px;;
     --max-width: 98%;
     --height: 532px;
-}
-
-.friktion-tool-tip {
-    .tooltip-wrapper {
-        background-color: black;
-        padding: 10px;
-        width: 310px;
-
-        div {
-            display: flex;
-            justify-content: space-between;
-        }
-    }
-
 }

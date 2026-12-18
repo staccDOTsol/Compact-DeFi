@@ -3,11 +3,14 @@
 import { Injectable } from '@angular/core';
 import { firstValueFrom, Observable, shareReplay, Subject, throwError } from 'rxjs';
 import { StakePoolProvider } from './stake-pool.model';
-import { UtilsService, SolanaUtilsService, ToasterService, ApiService } from 'src/app/services';
-import { PublicKey } from '@solana/web3.js';
-import { Marinade, MarinadeConfig } from '@marinade.finance/marinade-ts-sdk';
+import { UtilsService, SolanaUtilsService, ToasterService, ApiService, TxInterceptService } from 'src/app/services';
+import { LAMPORTS_PER_SOL, PublicKey, TransactionInstruction } from '@solana/web3.js';
+import { BN, Marinade, MarinadeConfig, getRefNativeStakeSOLTx } from '@marinade.finance/marinade-ts-sdk';
 import * as StakePoolSDK from '@solana/spl-stake-pool';
-import { toastData } from 'src/app/models';
+
+import { depositSol, withdrawStake, stakePoolInfo } from '@solana/spl-stake-pool';
+import { toastData, WalletExtended } from 'src/app/models';
+import { environment } from 'src/environments/environment';
 @Injectable({
   providedIn: 'root'
 })
@@ -21,7 +24,8 @@ export class StakePoolStoreService {
     private _solanaUtilsService: SolanaUtilsService,
     private _utilService: UtilsService,
     private _toasterService: ToasterService,
-    private _apiService: ApiService
+    private _apiService: ApiService,
+    private _txInterceptService: TxInterceptService,
   ) {
 
   }
@@ -52,7 +56,7 @@ export class StakePoolStoreService {
     exchangeRate: null,
     tokenSymbol: "mSOL",
     tokenMint: new PublicKey("mSoLzYCxHdYgdzU16g5QSh3i5K3z3KZK7ytfqcJm7So"),
-    tokenImageURL: 'assets/images/icons/marinade-logo.png',
+    tokenImageURL: 'assets/images/icons/mSOL-logo.png',
     poolPublicKey: new PublicKey("stk9ApL5HeVAwPLr3TLhDXdZS8ptVu7zp6ov8HFDuMi"),
     MEVDelegation: false,
     website: "https://stake.solblaze.org/"
@@ -96,7 +100,7 @@ export class StakePoolStoreService {
     exchangeRate: null,
     tokenSymbol: "bSOL",
     tokenMint: new PublicKey("bSo13r4TkiE4KumL71LsHTPpL2euBYLFx6h9HP3piy1"),
-    tokenImageURL: 'assets/images/icons/solblaze-logo.png',
+    tokenImageURL: 'assets/images/icons/bSOL-logo.png',
     poolPublicKey: new PublicKey("stk9ApL5HeVAwPLr3TLhDXdZS8ptVu7zp6ov8HFDuMi"),
     MEVDelegation: true,
     website: "https://stake.solblaze.org/"
@@ -147,7 +151,7 @@ export class StakePoolStoreService {
     this._provider$.next(provider)
   }
 
-  async initMarinade(wallet): Promise<void> {
+  async initMarinade(wallet: WalletExtended): Promise<void> {
     const config = new MarinadeConfig({
       connection: this._solanaUtilsService.connection,
       publicKey: wallet.publicKey,
@@ -169,5 +173,108 @@ export class StakePoolStoreService {
     } catch (error) {
       console.error(error)
     }
+  }
+
+  public async stakeSOL(pool: string, sol: BN, validatorVoteAccount?: string) {
+    const walletOwner = this._solanaUtilsService.getCurrentWallet()
+    const record = { message: 'liquid staking', data: { pool, amount: Number(sol.toString()) / LAMPORTS_PER_SOL, validatorVoteAccount } }
+    if (pool === 'marinade') {
+      if (!this.marinadeSDK) {
+        await this.initMarinade(walletOwner)
+      }
+      return await this._marinadeStakeSOL(sol, walletOwner, validatorVoteAccount, record)
+    } else {
+      const selectedPool: StakePoolProvider = this.providers.find(p => p.poolName.toLowerCase() === pool);
+      return await this._stakePoolStakeSOL(selectedPool.poolPublicKey, walletOwner, sol, validatorVoteAccount, record)
+    }
+
+
+  }
+
+  public async marinadeNativeStake(amountLamports) {
+    try {
+      const walletOwnerPK = this._solanaUtilsService.getCurrentWallet().publicKey
+      const versionedTransaction = await getRefNativeStakeSOLTx(walletOwnerPK, amountLamports, '3j0t4wyu')
+      // sign and send the `transaction`
+      const record = { message: 'marinade native stake', data: { amount: amountLamports / LAMPORTS_PER_SOL } }
+      await this._txInterceptService.sendTxV2(versionedTransaction, record)
+
+    } catch (error) {
+      console.error(error)
+    }
+  }
+  private async _marinadeStakeSOL(sol: BN, walletOwner, validatorVoteAccount: string, record) {
+    const directToValidatorVoteAddress = validatorVoteAccount ? new PublicKey(validatorVoteAccount) : null;
+      const { transaction } = await this.marinadeSDK.deposit(sol);
+      let ixs: any = [transaction]
+      if(directToValidatorVoteAddress){
+        const directStakeix = await this.marinadeSDK.createDirectedStakeVoteIx(directToValidatorVoteAddress)
+        ixs.push(directStakeix)
+      }
+      // return await this._txi.sendTx([ixs], walletOwner.publicKey, null, record)
+   return await this._txInterceptService.sendTx([ixs], walletOwner.publicKey, null, record)
+  }
+  private async _stakePoolStakeSOL(poolPublicKey: PublicKey, walletOwner: WalletExtended, sol: BN, validatorVoteAccount: string, record) {
+    let ix = await depositSol(
+      this._solanaUtilsService.connection,
+      poolPublicKey,
+      walletOwner.publicKey,
+      Number(sol),
+      undefined,
+      // referral
+      // new PublicKey(environment.platformATAbSOLFeeCollector)
+    );
+    const stakeCLS = (validatorVoteAccount: string) => {
+
+      let memo = JSON.stringify({
+        type: "cls/validator_stake/lamports",
+        value: {
+          validator: new PublicKey(validatorVoteAccount)
+        }
+      });
+      let memoInstruction = new TransactionInstruction({
+        keys: [{
+          pubkey: walletOwner.publicKey,
+          isSigner: true,
+          isWritable: true
+        }],
+        programId: new PublicKey("MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr"),
+        data: (new TextEncoder()).encode(memo) as Buffer
+      })
+      return memoInstruction
+
+    }
+    let ixs: any[] = [ix]
+    if (validatorVoteAccount) {
+      const ix2 = stakeCLS(validatorVoteAccount);
+      ixs.push(ix2)
+    }
+
+
+    const txId = await this._txInterceptService.sendTx(ixs, walletOwner.publicKey, ix.signers, record);
+
+    await fetch(`https://stake.solblaze.org/api/v1/cls_stake?validator=${validatorVoteAccount}&txid=${txId}`);
+    // fetch(`https://stake.solblaze.org/api/v1/referral_stake?ref=${environment.platformFeeCollector}&txid=${txId}`);
+
+    return txId
+  }
+
+
+  public async getStakePoolInfo(poolAddress: PublicKey): Promise<{ totalStake: number, totalSupply: number, conversion: number }> {
+    let info = await stakePoolInfo(this._solanaUtilsService.connection, poolAddress);
+
+    let solanaAmount = info.details.reserveStakeLamports;
+    for (let i = 0; i < info.details.stakeAccounts.length; i++) {
+      solanaAmount += parseInt(info.details.stakeAccounts[i].validatorLamports);
+    }
+    let tokenAmount = parseInt(info.poolTokenSupply);
+    let conversion = solanaAmount / tokenAmount;
+    // console.log(`Conversion: 1 bSOL = ${conversion} SOL`);
+
+    // console.log(`Total staked SOL (TVL): ${solanaAmount / LAMPORTS_PER_SOL}`);
+    // console.log(`Total bSOL (Supply): ${tokenAmount / LAMPORTS_PER_SOL}`);
+    const totalStake = solanaAmount / LAMPORTS_PER_SOL;
+    const totalSupply = tokenAmount / LAMPORTS_PER_SOL
+    return { totalStake, totalSupply, conversion }
   }
 }

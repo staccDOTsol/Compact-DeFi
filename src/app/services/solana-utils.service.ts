@@ -3,7 +3,7 @@ import { ConnectionStore, WalletStore } from '@heavy-duty/wallet-adapter';
 import { AccountInfo, clusterApiUrl, ConfirmedSignatureInfo, Connection, GetProgramAccountsFilter, LAMPORTS_PER_SOL, ParsedAccountData, PublicKey, StakeActivationData, Transaction } from '@solana/web3.js';
 import { BehaviorSubject, firstValueFrom, Observable, Subject, throwError } from 'rxjs';
 import { catchError, combineLatestWith, map, shareReplay, switchMap, tap } from 'rxjs/operators';
-import { TOKEN_PROGRAM_ID } from '../../../node_modules/@solana/spl-token';
+import { TOKEN_PROGRAM_ID } from 'node_modules/@solana/spl-token';
 import { ApiService, UtilsService, ToasterService } from './';
 import { ValidatorData, StakeAccountExtended, TokenBalance, WalletExtended } from '../models';
 import { PopoverController } from '@ionic/angular';
@@ -30,6 +30,8 @@ interface StakeWizEpochInfo {
   providedIn: 'root'
 })
 export class SolanaUtilsService {
+  private _currentSolPrice$ = new BehaviorSubject(0 as number);
+  public solPrice$ = this._currentSolPrice$.asObservable()
   public connection: Connection;
   public accountChange$ = new BehaviorSubject({});
   private validatorsData: ValidatorData[];
@@ -41,12 +43,12 @@ export class SolanaUtilsService {
 
   // add balance utility
   public walletExtended$ = this._walletExtended$.asObservable().pipe(
-    
+
     combineLatestWith(this.accountChange$),
     // accountStateChange used as trigger for re-render wallet related context
     switchMap(async ([wallet, accountStateChange]: any) => {
       if (wallet) {
-        wallet.balance = ((await this.connection.getBalance(wallet.publicKey)) / LAMPORTS_PER_SOL);
+        wallet.balance = ((await this.connection.getBalance(wallet.publicKey)) / LAMPORTS_PER_SOL).toFixedNoRounding(3);
       }
       return wallet;
     }),
@@ -63,6 +65,12 @@ export class SolanaUtilsService {
   ) {
     this._connectionStore.connection$.subscribe(conection => this.connection = conection);
     this._walletStore.anchorWallet$.subscribe(wallet => this._walletExtended$.next(wallet));
+  }
+  public setSolPrice(price: number) {
+    this._currentSolPrice$.next(price)
+  }
+  public lastSolPrice() {
+    return this._currentSolPrice$.value;
   }
   public getCurrentWallet(): WalletExtended {
     return this._walletExtended$.value
@@ -99,55 +107,42 @@ export class SolanaUtilsService {
   public getValidatorData(vote_identity?: string): Observable<ValidatorData | ValidatorData[]> {
     const prefixPath = vote_identity ? `validator/${vote_identity}` : 'validators'
     const stakewizeAPI = 'https://api.stakewiz.com/' + prefixPath
+    const validatorData = (data) => {
+      return {
+        name: data.name || '',
+        image: data.image || '/assets/images/icons/placeholder.svg',
+        vote_identity: data.vote_identity,
+        website: data.website,
+        wizScore: data.wiz_score,
+        commission: data.commission,
+        apy_estimate: data.apy_estimate,
+        activated_stake: data.activated_stake,
+        uptime: data.uptime,
+        selectable: true,
+        extraData: {
+          'APY estimate': data.apy_estimate + '%',
+          commission: data.commission + '%'
+        },
+      }
+    }
     return this._apiService.get(stakewizeAPI).pipe(
       map(data => {
         let result;
         if (vote_identity) {
-          result = {
-            name: data.name || '',
-            image: data.image || '/assets/images/icons/node-placeholder.svg',
-            vote_identity: data.vote_identity,
-            website: data.website,
-            wizScore: data.wiz_score,
-            commission: data.commission,
-            apy_estimate: data.apy_estimate,
-            activated_stake: data.activated_stake,
-            uptime: data.uptime,
-            selectable: true,
-            extraData: {
-              'APY estimate': data.apy_estimate + '%',
-              commission: data.commission + '%'
-            },
-          }
+          result = validatorData(data)
         } else {
-
           result = data.map(validator => {
-
-            return {
-              name: validator.name || '',
-              image: validator.image || '/assets/images/icons/node-placeholder.svg',
-              vote_identity: validator.vote_identity,
-              website: validator.website,
-              wizScore: validator.wiz_score,
-              commission: validator.commission,
-              apy_estimate: validator.apy_estimate,
-              activated_stake: data.activated_stake,
-              uptime: validator.uptime,
-              selectable: true,
-              extraData: {
-                'APY estimate': validator.apy_estimate + '%',
-                commission: validator.commission + '%'
-              }
-            }
+            return validatorData(validator)
           })
           this.validatorsData = result;
         }
         return result;
       }),
+      shareReplay(),
       catchError(this._formatErrors)
     );
   }
-  public getAvaultoStakeChange(){
+  public getStakeChange() {
     return this._apiService.get(`https://api.stakewiz.com/validator_epoch_stakes/7K8DVxtNJGnMtUY1CQJT5jcs8sFGSZTDiG7kowvFpECh`).pipe(
       map((stake) => {
         return stake
@@ -183,8 +178,8 @@ export class SolanaUtilsService {
         "filters": [
           {
             "memcmp": {
-              "offset": 12,
-              "bytes": publicKey.toBase58()
+              "offset": 44, // Adjust this offset based on your account data structure
+              "bytes": publicKey.toBase58(),
             }
           }
         ]
@@ -217,13 +212,13 @@ export class SolanaUtilsService {
     const pk = account.pubkey;
     const addr = pk.toBase58()
 
-    const parsedData = account.account.data.parsed.info.stake || null//.delegation.stake
-    const validatorVoteKey = parsedData?.delegation?.voter
-    const stake = Number(parsedData?.delegation?.stake) || 0;
-    const startEpoch = parsedData.delegation.activationEpoch;
-    const rentReseve = Number(account.account.data.parsed.info.meta.rentExemptReserve);
+    const parsedData = account.account.data.parsed.info || null//.delegation.stake
+    const validatorVoteKey = parsedData.stake?.delegation?.voter
+    const stake = Number(parsedData.stake?.delegation?.stake) || 0;
+    const startEpoch = parsedData.stake.delegation.activationEpoch;
+    const rentReserve = Number(account.account.data.parsed.info.meta.rentExemptReserve);
     const accountLamport = Number(account.account.lamports);
-    const excessLamport = accountLamport - stake - rentReseve
+    const excessLamport = accountLamport - stake - rentReserve
     const { active, state }: StakeActivationData = await this.connection.getStakeActivation(pk);
     let validatorData: ValidatorData | any = null;
     if (this.validatorsData) {
@@ -235,30 +230,39 @@ export class SolanaUtilsService {
         console.warn(error)
       }
     }
-
+    
 
     const stakeAccountInfo: StakeAccountExtended = {
+      lockedDue: new Date(account.account.data.parsed.info.meta.lockup.unixTimestamp * 1000).toLocaleDateString("en-US"),
+      locked: account.account.data.parsed.info.meta.lockup.unixTimestamp > Math.floor(Date.now() / 1000) ? true : false ,
       addr,
       shortAddr: this._utilService.addrUtil(addr).addrShort,
-      balance: this._utilService.shortenNum(Number((stake / LAMPORTS_PER_SOL)), 3),
+      balance: Number((stake / LAMPORTS_PER_SOL)),
       state,
       validatorData,
       validatorVoteKey,
       excessLamport,
       checkedForMerge: false,
       startEpoch,
+      stakeAuth: parsedData.meta.authorized.staker,
       canMerge: true
     }
+
+      
     return stakeAccountInfo
   }
 
   public async fetchAndUpdateStakeAccount(publicKey: PublicKey) {
-    const stakeAccounts = await this.getStakeAccountsByOwner(publicKey);
-    const extendStakeAccount = await stakeAccounts.map(async (acc) => {
-      return await this.extendStakeAccount(acc)
-    })
-    const extendStakeAccountRes = await Promise.all(extendStakeAccount);
-    this._stakeAccounts$.next(extendStakeAccountRes);
+
+    
+      const stakeAccounts = await this.getStakeAccountsByOwner(publicKey);
+      const extendStakeAccount = await stakeAccounts.map(async (acc) => {
+        return await this.extendStakeAccount(acc)
+      })
+      const extendStakeAccountRes = await Promise.all(extendStakeAccount);
+      this._stakeAccounts$.next(extendStakeAccountRes);
+   
+      
   }
 
 
@@ -299,27 +303,6 @@ export class SolanaUtilsService {
       }),
       catchError(this._formatErrors)
     );
-  }
-  async getWalletHistory(walletPubKey: PublicKey) {
-    // try {
-    //   const signatures: ConfirmedSignatureInfo[] = await this.connection.getConfirmedSignaturesForAddress2(walletPubKey);
-    //   let records: any[] = [];
-    //   let walletHistory = []
-    //   signatures.forEach(async signature => {
-    //     const txInfo = await this.connection.getTransaction(signature.signature);
-    //     records.push(txInfo);
-    //   });
-    //   records.forEach((record, i) => {
-    //     const from = record?.transaction?.instructions[0]?.keys[0]?.pubkey.toBase58() || null;
-    //     const to = record.transaction?.instructions[0]?.keys[1]?.pubkey.toBase58() || null;;
-    //     const amount = (record.meta?.postBalances[1] - record.meta?.preBalances[1]) / LAMPORTS_PER_SOL || null;
-    //     walletHistory.push({ signature: signatures[i].signature, block: record.slot, amount, from, to } || null)
-    //   });
-    //   return walletHistory;
-    // } catch (error) {
-    //   console.error(error)
-    //   this._toasterService.msg.next({ message: 'failed to retrieve transaction history', icon: '', segmentClass: 'toastError' })
-    // }
   }
 
   public async getTokenAccountsBalance(wallet: string, getType?: 'token' | 'nft'): Promise<TokenBalance[]> {

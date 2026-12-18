@@ -27,3 +27,37 @@
         background: var(--ion-color-tertiary);
     }
 }
+
+
+// current stake STYLE
+::ng-deep{
+    .account-status.validator-stake, .account-address{
+        // display: none !important;
+    }
+}
+
+ion-item{
+    --background: transparent;
+    --border-color: #00000052;
+}
+#liquid-stake-assets {
+    display: flex;
+    justify-content: space-between;
+    width: 95%;
+    align-items: center;
+}
+.table-icon {
+    width: 26px;
+    height: 26px;
+    margin-inline-end: 10px;
+    overflow: hidden;
+    background: black;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    border-radius: 50%;
+}
+
+app-tabs{
+    width: 200px;
+}

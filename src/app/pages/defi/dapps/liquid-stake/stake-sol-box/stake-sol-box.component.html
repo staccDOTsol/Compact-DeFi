@@ -43,10 +43,12 @@
             <ng-template #elseTemplate>
                 <ion-button  *ngIf="supportDirectStake" class="cls-btn" fill="clear"
                     (click)="addValidatorControl()"
-                    tooltip="stake with direct validator will give you the benefit to support your favorite validator while join liquid staking pool">
+
+                    >
                     <div>
                         add direct stake to validator
                     </div>
+                    <app-icon-tooltip tip="stake with custom validator will give you the benefit to support your favorite validator while join liquid staking pool"></app-icon-tooltip>
                 </ion-button>
             </ng-template>
             <ion-row class="sub" style="margin-bottom:8px;">
@@ -62,6 +64,7 @@
         </form>
         <form *ngSwitchCase="'unstake'">
 
+        
             <app-label-layout
                 [layoutConfig]="{title: selectedProvider.tokenSymbol + ' Amount', balance: stakePoolStats?.userHoldings?.staked_asset | number  : '1.2-2'}"></app-label-layout>
             <ion-row id="stake-amount" style="margin-bottom:8px;">
@@ -84,12 +87,13 @@
             </ion-row>
             <ion-row class="ion-justify-content-center" style="margin-bottom:8px;">
                 <ion-button (click)="liquidUnstake()" [disabled]="!unStakeAmount" class="ion-text-capitalize">
-                    Withdraw SOL
+                    unstake
                 </ion-button>
             </ion-row>
             <span class="sub">looking for
-                Instantly unstake your SOL? Check <a target="_blank" href="https://www.unstake.it">unstake.it</a></span>
-
+                Looking to instantly unstake your SOL? Check <a target="_blank" href="https://www.unstake.it">unstake.it</a></span>
+   
         </form>
+      
     </div>
 </div>
