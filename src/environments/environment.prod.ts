@@ -1,14 +1,9 @@
 export const environment = {
-  ga: 'G-5MTRXNJ42D',
   production: true,
   solanaEnv: 'mainnet-beta',
-  orcaWhirlPool: {
-    programId: 'whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc',
-    config: '2LecshUwdy9xi7meFgHtFJQNSKk4KdTrcpvaB56dP2NQ',
-    poolAPI: 'https://api.mainnet.orca.so/v1/whirlpool/list'
-  },
   solanaCluster: 'https://mb-avaulto-cc28.mainnet.rpcpool.com',
-  magicEdenProxyAPI: 'https://beta.compact-defi.xyz/api/ME-proxy?env=mainnet',
-  metaplexProxyAPI: 'https://beta.compact-defi.xyz/api/MP-proxy',
-  HyperspaceKey: '',
+  platformFeeCollector:'81QNHLve6e9N2fYNoLUnf6tfHWV8Uq4qWZkkuZ8sAfU1',
+  platformATAbSOLFeeCollector:'BKSiuLdsNrj6oqQCgSSVXhfraK4WdrC8t7mnYWcMcM13',
+//   let referral = new PublicKey(<INSERT REFERRAL BSOL TOKEN ACCOUNT HERE>);
+// let referral_addr = new PublicKey(<INSERT OWNER OF ABOVE TOKEN ACCOUNT HERE>);
 };

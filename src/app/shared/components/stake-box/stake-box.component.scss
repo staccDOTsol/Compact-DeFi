@@ -1,0 +1,91 @@
+#stake-box {
+    display: block;
+    width: 450px;
+    max-width: 93%;
+    margin: 8px auto;
+}
+
+#stake-apr-box {
+
+    background:var( --apr-box);
+    border-radius: 6px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    text-align: center;
+    text-transform: capitalize;
+    padding: 10px;
+    div {
+        font-weight: 600;
+        font-size: 24px;
+    }
+
+    span {
+        font-size: 14px;
+        font-weight: 600;
+    }
+
+    p {
+        margin-top: 4px;
+        font-size: 12px;
+    }
+    .extra-reward{
+        display: block;
+        font-size: 12px;
+        position: relative;
+        bottom: 7px;
+        color: gold;
+    }
+}
+
+#stake-amount {
+    position: relative;
+
+    span {
+        cursor: pointer;
+        position: absolute;
+        color: var(--ion-color-primary);
+        z-index: 2;
+        right: 15px;
+        top: 12px;
+    }
+}
+.aligned {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+}
+
+#node-selection {
+    width: 100%;
+}
+
+
+
+.stake-by {
+    transition: 0.3s ease;
+    height: 80px;
+    display: flex;
+    flex-direction: column;
+    border-radius: 4px;
+    background: var(--deep-background);
+    padding: 12px;
+    cursor: pointer;
+    justify-content: space-evenly;
+    border: 1px solid transparent;
+
+    &.selected-path {
+        border: 1px solid var(--ion-color-primary);
+    }
+
+    .select-group {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+
+        ion-checkbox {
+            --size: 14px;
+        }
+    }
+}

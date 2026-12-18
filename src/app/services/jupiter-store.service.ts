@@ -1,11 +1,12 @@
 import { Injectable } from '@angular/core';
-import { Jupiter, RouteInfo } from '@jup-ag/core';
-import {  PublicKey,  Transaction } from '@solana/web3.js';
-import JSBI from 'jsbi';
 
-import { catchError, Observable, throwError } from 'rxjs';
-import { JupiterPriceFeed, Token } from '../models';
-import { ApiService, SolanaUtilsService, ToasterService } from './';
+import { PublicKey, Transaction, VersionedTransaction } from '@solana/web3.js';
+import va from '@vercel/analytics';
+
+import { catchError, firstValueFrom, Observable, throwError } from 'rxjs';
+import { JupiterPriceFeed, JupRoute, Token, WalletExtended } from '../models';
+import { ApiService, SolanaUtilsService, ToasterService, TxInterceptService } from './';
+
 
 @Injectable({
   providedIn: 'root'
@@ -13,7 +14,7 @@ import { ApiService, SolanaUtilsService, ToasterService } from './';
 export class JupiterStoreService {
 
   private _formatErrors(error: any) {
-    console.warn('my err',error)
+    console.warn('my err', error)
     this._toasterService.msg.next({
       message: error.message,
       segmentClass: "toastError",
@@ -21,49 +22,27 @@ export class JupiterStoreService {
     return throwError((() => error))
   }
 
-  protected _jupiterAPI = 'https://quote-api.jup.ag/v4'
-  private _jupiter: Jupiter;
   constructor(
+    private _txInterceptService: TxInterceptService,
     private _toasterService: ToasterService,
     private _apiService: ApiService,
-    private _solanaUtilsService: SolanaUtilsService
+    private _solanaUtilsService: SolanaUtilsService,
   ) { }
-  public async initJup(wallet) {
-    if (!this._jupiter) {
-      const connection = this._solanaUtilsService.connection;
-      const pk = wallet.publicKey
-      try {
-        this._jupiter = await Jupiter.load({
-          connection,
-          wrapUnwrapSOL: true,
-          cluster: 'mainnet-beta',
-          user: pk, // or public key
-          // platformFeeAndAccounts:  NO_PLATFORM_FEE,
-          routeCacheDuration: 10_000, // Will not refetch data on computeRoutes for up to 10 seconds
-        });
-      } catch (error) {
-        console.error(error)
-      }
-    }
 
-  }
-  public async computeBestRoute(inputAmount: number, inputToken, outputToken, slippage: number, LegacyTx: boolean = false): Promise<RouteInfo> {
-    let bestRoute: RouteInfo = null;
+  public async computeBestRoute(inputAmount: number,
+    inputToken,
+    outputToken,
+    slippage: number): Promise<JupRoute> {
+    let bestRoute: JupRoute = null;
     const inputAmountInSmallestUnits = inputToken
       ? Math.round(Number(inputAmount) * 10 ** inputToken.decimals)
       : 0;
     try {
-      const routes = await this._jupiter.computeRoutes({
-        inputMint: new PublicKey(inputToken.address),
-        outputMint: new PublicKey(outputToken.address),
-        amount: JSBI.BigInt(inputAmountInSmallestUnits),
-        onlyDirectRoutes: false,
-        slippage: slippage, // 1 = 1%
-        forceFetch: true, // (optional) to force fetching routes and not use the cache
-        // intermediateTokens, if provided will only find routes that use the intermediate tokens
-        feeBps: 0
-      });
-      bestRoute = routes.routesInfos[0]
+
+      bestRoute = await (
+        await fetch(`https://quote-api.jup.ag/v6/quote?inputMint=${inputToken.address}&outputMint=${outputToken.address}&amount=${inputAmountInSmallestUnits}&slippageBps=${slippage}`)
+      ).json();
+
     } catch (error) {
       console.warn(error)
     }
@@ -71,22 +50,40 @@ export class JupiterStoreService {
     //return best route
     return bestRoute
   }
-  public async swapTx(routeInfo: RouteInfo): Promise<Transaction[]> {
+  public async swapTx(routeInfo: JupRoute): Promise<void> {
+    // const arrayOfTx: Transaction[] = []
+    try {
+      const walletOwner = this._solanaUtilsService.getCurrentWallet().publicKey
+      const { swapTransaction } = await (
+        await fetch('https://quote-api.jup.ag/v6/swap', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            // asLegacyTransaction: true,
+            // quoteResponse from /quote api
+            quoteResponse: routeInfo,
+            // user public key to be used for the swap
+            userPublicKey: walletOwner.toString(),
+            // auto wrap and unwrap SOL. default is true
+            wrapUnwrapSOL: true,
+            // feeAccount is optional. Use if you want to charge a fee.  feeBps must have been passed in /quote API.
+            // feeAccount: "fee_account_public_key"
+          })
+        })
+      ).json();
+      const swapTransactionBuf = Buffer.from(swapTransaction, 'base64');
+      var transaction = VersionedTransaction.deserialize(swapTransactionBuf);
+        const record = {message:'jupiter', data:{ type: `simple swap` }}
+      await this._txInterceptService.sendTxV2(transaction, record);
 
-    const { transactions } = await this._jupiter.exchange({
-      routeInfo
-    });
-
-    // Execute the transactions
-    const { setupTransaction, swapTransaction, cleanupTransaction } = transactions
-    const arrayOfTx: Transaction[] = []
-    for (let transaction of [setupTransaction, swapTransaction, cleanupTransaction].filter(Boolean)) {
-      if (!transaction) {
-        continue;
-      }
-      arrayOfTx.push(transaction)
+    } catch (error) {
+      console.warn(error)
     }
-      return arrayOfTx
+
+
+
   }
   public fetchTokenList(): Observable<Token[]> {
     //const env = TOKEN_LIST_URL[environment.solanaEnv]//environment.solanaEnv
@@ -97,7 +94,7 @@ export class JupiterStoreService {
   public async fetchPriceFeed(mintAddress: string, vsAmount: number = 1): Promise<JupiterPriceFeed> {
     let data: JupiterPriceFeed = null
     try {
-      const res = await fetch(`${this._jupiterAPI}/price?ids=${mintAddress}&vsAmount=${vsAmount}`);
+      const res = await fetch(`https://quote-api.jup.ag/v4/price?ids=${mintAddress}&vsAmount=${vsAmount}`);
       data = await res.json();
     } catch (error) {
       console.warn(error);

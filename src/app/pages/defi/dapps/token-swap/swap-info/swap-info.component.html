@@ -6,23 +6,23 @@
   <div id="price-impact">
     <span>price impact</span>
     <span [ngClass]="{
-      'excelent-price-impact': (swapDetail | async)?.priceImpact < 0.005,
-      'ok-price-impact': (swapDetail | async)?.priceImpact <  0.01,
-      'severe-price-impact': (swapDetail | async)?.priceImpact > 0.01
+      'excellent-price-impact': (swapDetail | async)?.priceImpact < 0.005,
+      'ok-price-impact': (swapDetail | async)?.priceImpact <  0.025,
+      'severe-price-impact': (swapDetail | async)?.priceImpact > 0.025
       }">
-      {{this.priceImpactScore}}
+      {{this.priceImpactScore}} ({{(swapDetail | async)?.priceImpact | percent:'1.0-3'}})
     </span>
   </div>
-  <div id="amm-fee">
-    <span>market maker fees</span>
+  <!-- <div id="amm-fee">
+    <span>market maker fee</span>
     <span>{{(swapDetail | async)?.AMMfees}}</span>
-  </div>
+  </div> -->
   <div id="tx-fee">
     <span>transaction fee</span>
     <span>{{(swapDetail | async)?.transactionFee}}</span>
   </div>
   <div id="platform-fee">
-    <span>platform fees</span>
+    <span>platform fee</span>
     <span>{{(swapDetail | async)?.platformFees}}</span>
   </div>
 

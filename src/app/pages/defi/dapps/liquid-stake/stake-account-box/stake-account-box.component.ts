@@ -11,7 +11,6 @@ import { StakePoolProvider, StakePoolStats } from '../stake-pool.model';
 import { depositSol, depositStake } from '@solana/spl-stake-pool';
 import { FormBuilder, FormControl, FormGroup, Validators } from '@angular/forms';
 import { StakePoolStoreService } from '../stake-pool-store.service';
-import { GoogleAnalyticsService } from 'ngx-google-analytics';
 
 
 
@@ -21,13 +20,14 @@ import { GoogleAnalyticsService } from 'ngx-google-analytics';
   styleUrls: ['./stake-account-box.component.scss'],
 })
 export class StakeAccountBoxComponent implements OnInit {
-  @Input() selectedProvider: StakePoolProvider;
+  @Input() selectedProvider: StakePoolProvider = null;
   @Input() stakePoolStats: StakePoolStats;
   @Input() stakeAccounts: Observable<StakeAccountExtended[]>
   @Input() wallet;
+  public supportDirectStake: boolean = false
   public stakeForm: FormGroup;
-  formSubmitted: boolean = false;
-  withCLS = false;
+  public formSubmitted: boolean = false;
+  public withCLS = false;
   public showAccountList: boolean = false;
 
   constructor(
@@ -35,8 +35,7 @@ export class StakeAccountBoxComponent implements OnInit {
     private _txInterceptService: TxInterceptService,
     private _toasterService: ToasterService,
     private _fb: FormBuilder,
-    private _stakePoolStore: StakePoolStoreService,
-    private $gaService: GoogleAnalyticsService
+    private _stakePoolStore: StakePoolStoreService
   ) { }
 
 
@@ -48,7 +47,8 @@ export class StakeAccountBoxComponent implements OnInit {
     })
   }
   async ngOnChanges() {
-    if (this.selectedProvider.poolName.toLowerCase() == 'marinade') {
+    this.supportDirectStake = this.selectedProvider?.poolName === 'SolBlaze' || this.selectedProvider?.poolName === 'Marinade'
+    if (!this.supportDirectStake) {
       this.removeValidatorControl()
     }
   }
@@ -78,28 +78,30 @@ export class StakeAccountBoxComponent implements OnInit {
 
     try {
       if (this.selectedProvider.poolName.toLowerCase() == 'marinade') {
-        const depositAccount: MarinadeResult.DepositStakeAccount = await  this._stakePoolStore.marinadeSDK.depositStakeAccount(stakeAccountPK);
+        const depositAccount: MarinadeResult.DepositStakeAccount = await this._stakePoolStore.marinadeSDK.depositStakeAccount(stakeAccountPK);
+      
+        
         const txIns: Transaction = depositAccount.transaction
         await this._txInterceptService.sendTx([txIns], this.wallet.publicKey);
       } else {
+        const validator_vote_key = new PublicKey(stakeAccount.validatorData.vote_identity);
+        let depositTx = await depositStake(
+          this._solanaUtilsService.connection,
+          this.selectedProvider.poolPublicKey,
+          this.wallet.publicKey,
+          validator_vote_key,
+          stakeAccountPK
+        );
         if (validatorVoteAccount) {
-          this.stakeCLS(stakeAccount, validatorVoteAccount)
+          this.stakeCLS(depositTx, validatorVoteAccount)
         } else {
-          const validator_vote_key = new PublicKey(stakeAccount.validatorData.vote_identity);
-          let depositTx = await depositStake(
-            this._solanaUtilsService.connection,
-            this.selectedProvider.poolPublicKey,
-            this.wallet.publicKey,
-            validator_vote_key,
-            stakeAccountPK
-          );
-          await this._txInterceptService.sendTx(depositTx.instructions, this.wallet.publicKey, depositTx.signers);
-          this.$gaService.event('liquid staking', 'stake', 'stake account');
+          const record = {message:'liquid staking',data: { type: 'stake account' }}
+          await this._txInterceptService.sendTx(depositTx.instructions, this.wallet.publicKey, depositTx.signers,record);
+
         }
 
       }
     } catch (error) {
-
       const toasterMessage: toastData = {
         message: error.toString().substring(6),
         segmentClass: "merinadeErr"
@@ -107,24 +109,16 @@ export class StakeAccountBoxComponent implements OnInit {
       this._toasterService.msg.next(toasterMessage)
     }
   }
-  public async stakeCLS(stakeAccount:StakeAccountExtended, targetValidatorVoteAccount: string) {
+  // stake custom validator
+  public async stakeCLS(txs, validatorVoteAccount: string) {
 
-    // current validator whom delegated by stake account
-    const currentValidator = new PublicKey(stakeAccount.validatorData.vote_identity);
-    // target validator you wish to delegate
-    const validator = new PublicKey(targetValidatorVoteAccount)
+    const validator = new PublicKey(validatorVoteAccount);
 
-    const stakeAccountPK = new PublicKey(stakeAccount.addr);
     const wallet = this.wallet.publicKey;
 
     try {
-      let depositTx = await depositStake(
-        this._solanaUtilsService.connection,
-        this.selectedProvider.poolPublicKey,
-        wallet,
-        currentValidator,
-        stakeAccountPK
-      );
+   
+
       let memo = JSON.stringify({
         type: "cls/validator_stake/lamports",
         value: {
@@ -140,13 +134,12 @@ export class StakeAccountBoxComponent implements OnInit {
         programId: new PublicKey("MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr"),
         data: (new TextEncoder()).encode(memo) as Buffer
       })
-
-      const txId = await this._txInterceptService.sendTx([...depositTx.instructions, memoInstruction], this.wallet.publicKey, depositTx.signers);
+      const record = {message:'liquid staking', data:{ validator: validatorVoteAccount || '' }}
+      const txId = await this._txInterceptService.sendTx([txs, memoInstruction], this.wallet.publicKey, txs.signers,record);
       await fetch(`https://stake.solblaze.org/api/v1/cls_stake?validator=${validator}&txid=${txId}`);
-      this.$gaService.event('liquid staking', 'custom validator stake account', targetValidatorVoteAccount);
 
     } catch (error) {
-
+      console.log(error)
       const toasterMessage: toastData = {
         message: error.toString().substring(6),
         segmentClass: "merinadeErr"

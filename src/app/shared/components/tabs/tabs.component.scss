@@ -3,7 +3,15 @@
     --color: var(--ion-text-color);
     --color-checked:var(--ion-text-color);
     --indicator-color: var(--ion-color-primary);
-    --indicator-height: 4px;
-    height: 20px;
+    --indicator-height: 2px;
+    // height: 62px;
   }
   
+  
+  ion-text {
+    text-transform: capitalize;
+    font-size: 16px;
+}
+ion-segment-button.md::part(indicator-background) {
+  height: 4px;
+}

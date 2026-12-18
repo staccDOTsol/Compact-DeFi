@@ -1,0 +1,14 @@
+:host{
+    max-width: 95%;
+    display: block;
+    margin: 0 auto;
+}
+#apy-wrapper {
+    ion-row {
+        text-transform: capitalize;
+        justify-content: space-between;
+        align-items: center;
+        height: 42px;
+        border-bottom: 1px solid rgb(132 141 164 / 20%);
+    }
+}

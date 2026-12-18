@@ -30,7 +30,7 @@ export class LiquidStakingStatsComponent implements OnChanges {
     private _stakePoolStore: StakePoolStoreService,
   ) { }
 
-  ngOnChanges(): void {
+  ngOnChanges(changes): void {
     this.stakePoolStats = {
       assetRatio: null,
       supply: null,
@@ -87,7 +87,7 @@ export class LiquidStakingStatsComponent implements OnChanges {
       const assetRatio = await firstValueFrom(this._apiService.get('https://api.marinade.finance/msol/price_sol'))
       const mndeTVL = await firstValueFrom(this._apiService.get('https://api.marinade.finance/tlv'));
       const TVL = { staked_usd: mndeTVL.staked_usd, staked_sol: mndeTVL.staked_sol }
-      const validators = (await firstValueFrom(this._apiService.post('https://no-program.marinade.finance/graphql', { query: "\n    query fetchValidators {\n  marinade_validators(use_latest_epoch: true) {\n    vote_address\n    apy\n    name\n    rank\n    avg_active_stake\n    marinade_staked\n  }\n}\n " }))).data.marinade_validators.length
+      const validators = 130;
       const supply = await firstValueFrom(this._apiService.get('https://api.marinade.finance/msol/supply')) / LAMPORTS_PER_SOL
       const apy = (await firstValueFrom(this._apiService.get('https://api.marinade.finance/msol/apy/30d'))).value * 100;
       this.stakePoolStats = { assetRatio, TVL, validators, supply, apy };
@@ -98,7 +98,6 @@ export class LiquidStakingStatsComponent implements OnChanges {
   async fetchUserHoldings() {
     let TVL = { staked_usd: 0, staked_asset: 0 }
     try {
-
       const solprice = await (await this._jupStore.fetchPriceFeed('SOL')).data['SOL'].price;
       const splAccounts = await this._solanaUtilsService.getTokenAccountsBalance(this.wallet.publicKey) || [];
       const splAccount = splAccounts.find(account => account.mintAddress == this.selectedProvider.tokenMint.toBase58());

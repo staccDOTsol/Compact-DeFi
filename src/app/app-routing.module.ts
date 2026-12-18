@@ -14,26 +14,31 @@ const routes: Routes = [
   },
   {
     path: 'dashboard',
-    loadChildren: () => import('./pages/wallet/wallet.module').then( m => m.WalletPageModule)
+    loadChildren: () => import('./pages/dashboard2/dashboard2.module').then( m => m.Dashboard2PageModule)
   },
-  {
-    path: 'nft-gallery',
-    loadChildren: () => import('./pages/nft-gallery/nft-gallery.module').then( m => m.NftGalleryPageModule),
-    // canActivate:[AuthGuard]
-  },
-
-  {
-    path: 'stake-with-us',
-    loadChildren: () => import('./pages/stake-with-us/stake-with-us.module').then( m => m.StakeWithUsPageModule)
-  },
+  // {
+  //   path: 'nft-gallery',
+  //   loadChildren: () => import('./pages/nft-gallery/nft-gallery.module').then( m => m.NftGalleryPageModule),
+  //   // canActivate:[AuthGuard]
+  // },
   {
     path: 'defi',
     loadChildren: () => import('./pages/defi/defi.module').then( m => m.DefiPageModule)
   },
   {
+    path: 'stake-with-us',
+    loadChildren: () => import('./pages/stake-with-us/stake-with-us.module').then( m => m.StakeWithUsPageModule)
+  },
+  {
+    path: 'the-laboratory',
+    loadChildren: () => import('./pages/the-laboratory/the-laboratory.module').then( m => m.TheLaboratoryPageModule)
+  },
+  {
     path:"**",
     redirectTo:'home'
-  }
+  },
+
+
 ];
 
 @NgModule({

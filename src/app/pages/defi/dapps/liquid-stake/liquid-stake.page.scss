@@ -56,7 +56,7 @@
     justify-content: space-evenly;
     border: 1px solid transparent;
 
-    &.selectedStakePath {
+    &.selected-path {
         border: 1px solid var(--ion-color-primary);
     }
 
@@ -90,6 +90,7 @@ app-wallet-not-connected-state {
     .data-box{
         min-height: 0;
         margin-bottom: 16px;
+        max-width: 100%;
     }
     .pool-provider {
         display: flex;
@@ -118,4 +119,40 @@ app-wallet-not-connected-state {
         height: 35px;
     }
 
+}
+
+#marinade-delayed-unstake{
+    width: 500px;
+    max-width: 100%;
+    margin: 0 auto;
+    h3{
+        margin: 0;
+        margin-block-end: 10px;
+    }
+    .asset {
+        display: flex;
+        justify-content: space-between;
+        margin-block-end: 5px;
+        .preview {
+            display: flex;
+            align-items: center;
+        }
+        ion-img{
+            width: 30px;
+            border-radius: 50%;
+            overflow: hidden;
+            margin: 10px;
+        }
+        ion-button{
+            text-align: center;
+            background: var(--ion-color-primary);
+            color: white;
+            width: 120px;
+            border-radius: 40%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+      
+        }
+    }
 }

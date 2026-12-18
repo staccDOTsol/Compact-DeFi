@@ -1,6 +1,5 @@
 import { HttpHeaders, HttpParams } from '@angular/common/http';
 import { Injectable } from '@angular/core';
-import { TOKEN_LIST_URL } from '@jup-ag/core';
 import { Observable, throwError } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
 import { environment } from 'src/environments/environment';
@@ -48,6 +47,7 @@ export class DataAggregatorService {
           website: links.homepage[0],
           image,
           contract_address,
+          marketCap: market_data.market_cap.usd,
           price_change_percentage_24h_in_currency: { btc: market_data.price_change_percentage_24h_in_currency.btc.toFixed(1), usd: market_data.price_change_percentage_24h_in_currency.usd.toFixed(1) }
         }
         return coinInfo;

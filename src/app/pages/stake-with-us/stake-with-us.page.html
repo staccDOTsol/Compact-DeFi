@@ -10,11 +10,15 @@
             <ion-col class="data-box ion-padding" sizeMd="2.8" sizeSm="5">
                 <app-data-box [title]="'stake'" [loading]="(getValidatorInfo | async) == null"
                     [desc]="(getValidatorInfo | async)?.activated_stake | number: '1.2-2'">
+                    <div class="heading-5 sub">{{ (getValidatorInfo | async)?.activated_stake * (solPrice | async) | currency}} </div>
+
+
                 </app-data-box>
             </ion-col>
             <ion-col class="data-box ion-padding" sizeMd="2.8" sizeSm="5">
-                <app-data-box [title]="'validator rank'" [loading]="(getValidatorInfo | async)?.rank == null"
-                    [desc]="(getValidatorInfo | async)?.rank?.rank + '/' + (getValidatorInfo | async)?.rank?.numOfValidators">
+                <app-data-box [title]="'Validator APY'" [loading]="(getValidatorInfo | async)?.rank == null"
+                    [desc]="this.apy * (1 + (loyaltyLeagueStats | async)?.prizePool?.APR_boost) / 100 | percent:'1.0-2'">
+                    <div class="heading-5 sub">({{this.apy *  (loyaltyLeagueStats | async)?.prizePool?.APR_boost / 100 | percent:'1.0-2'}} From Loyalty League)</div>
                 </app-data-box>
             </ion-col>
             <ion-col class="data-box ion-padding" sizeMd="2.8" sizeSm="5">
@@ -23,16 +27,68 @@
                 </app-data-box>
             </ion-col>
         </ion-row>
-        <ion-row>
-            <ion-col id="delegate-with-us" class="data-box ion-padding" size="12">
-                <p>Stake your SOL with us and earn an impressive {{apy}}% APY yield on your SOL, while supporting us to create new features & increase decentralization.</p>
+        <ion-row class="ion-justify-content-between ion-align-items-start">
+            <ion-col size="12" sizeMd="7" class="data-box ion-padding">
+                <app-stake-box (stakeSuccess)="updateReferralLink()" [validatorsData]="getValidatorInfo" [privateValidatorPage]="true"></app-stake-box>
+            </ion-col>
+            <ion-col size="12" sizeMd="4.8">
+            
+
+                    <app-prize-pool [loyaltyLeagueStats]="loyaltyLeagueStats | async" ></app-prize-pool>
+              
+             
+                    <app-leader-board [loyaltyLeagueStats]="loyaltyLeagueStats | async"></app-leader-board>
+                
             </ion-col>
         </ion-row>
-        <ion-row class="ion-justify-content-center">
-            <ion-col size="12" sizeMd="7" class="data-box ion-padding">
-                <app-stake [validatorsData]="getValidatorInfo" [privateValidatorPage]="true" [avgApy]="apy"
-                    ></app-stake>
-            </ion-col>
+        <ion-row class="data-box ion-padding">
+      
+                <h3 class="heading-4 ion-margin-bottom ion-text-uppercase box-title">Stake</h3>
+  
+            <ion-row style="width: 100%;">
+
+                <!-- <ion-col>
+
+                </ion-col> -->
+                <ion-col>
+                    <ion-row id="tab-wrapper">
+                        <app-tabs [menu]="menu" (onSelectTab)="currentTab = $event"></app-tabs>
+                    </ion-row>
+
+                    <app-accounts *ngIf="currentTab === 'native'" class="ion-margin-bottom"
+                        [privateValidatorPage]="true"></app-accounts>
+
+                    <ng-container
+                        *ngIf="currentTab === 'liquid' &&  getStakePoolDirectStake$ | async as stakePoolDS; else elseTemplate">
+
+                    </ng-container>
+                    <ng-template #elseTemplate>
+
+                    </ng-template>
+                    <ng-container *ngIf="currentTab === 'liquid'">
+                        <ng-container *ngIf="getStakePoolDirectStake$ | async as stakePoolDS; else elseTemplate">
+                            <ion-item *ngFor="let ds of stakePoolDS">
+                                <div id="liquid-stake-assets">
+                                    <app-image-placeholder class="table-icon"
+                                        [imagePath]="ds.image"></app-image-placeholder>
+
+                                    <div class="sub">
+                                        {{ds.amount | number: '1.2-2'}}
+                                        {{ds.symbol}}
+                                    </div>
+                                </div>
+
+                            </ion-item>
+                            <div class="sub ion-margin-top" *ngIf="stakePoolDS.length === 0">
+                                No liquid direct stake
+                            </div>
+                        </ng-container>
+                        <ng-template #elseTemplate>
+                            <app-loader></app-loader>
+                        </ng-template>
+                    </ng-container>
+                </ion-col>
+            </ion-row>
         </ion-row>
     </ion-grid>
 </ion-content>

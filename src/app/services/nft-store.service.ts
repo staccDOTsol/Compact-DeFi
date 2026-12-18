@@ -2,38 +2,50 @@ import { Injectable } from '@angular/core';
 
 import { SolanaUtilsService } from './solana-utils.service';
 
-import { collectionStats, ListInstuction, Nft, NFTGroup } from '../models';
+import { collectionStats, ListInstuction, Nft, NFT2, NFTGroup, WalletNFT } from '../models';
 import { Metaplex, walletAdapterIdentity } from "@metaplex-foundation/js";
-import { LAMPORTS_PER_SOL, PublicKey } from '@solana/web3.js';
+import {  LAMPORTS_PER_SOL, PublicKey } from '@solana/web3.js';
 import { environment } from 'src/environments/environment';
+import { UtilsService } from './utils.service';
 
 
 @Injectable({
   providedIn: 'root'
 })
 export class NftStoreService {
-  protected magicEdenApiProxy = environment.magicEdenProxyAPI;
-  protected metaplexApiProxy = environment.metaplexProxyAPI;
+  protected metaDataProxy = this._utilsService.serverlessAPI + '/api/nft-metadata-proxy';
+  protected magicEdenApiProxy =  this._utilsService.serverlessAPI + '/api/ME-proxy?env=mainnet';
+  protected metaplexApiProxy =  this._utilsService.serverlessAPI + '/api/MP-proxy';
+  protected heliusApiProxy = this._utilsService.serverlessAPI +'/api/nft-gallery'
   private _metaplex = new Metaplex(this._solanaUtilsService.connection);
   // private myNfts: Subject<Nft[]> = new Subject();
   // public myNft$ = this.myNfts.asObservable();
   constructor(
-
+    private _utilsService:UtilsService,
     private _solanaUtilsService: SolanaUtilsService,
   ) {
 
   }
-  public async createNft() {
+  public async createNft(name: string) {
     const wallet = this._solanaUtilsService.getCurrentWallet()
     this._metaplex.use(walletAdapterIdentity(wallet));
-    const { nft } = await this._metaplex
-      .nfts()
-      .create({
-        uri: "https://yyuf64d3dxl7pzwpyvwb24vqgztrxci5w3rvubbogt5s2d2m3weq.arweave.net/xihfcHsd1_fmz8VsHXKwNmcbiR2241oELjT7LQ9M3Yk",
-        name: "my nft 2",
-        sellerFeeBasisPoints: 500, // Represents 5.00%.
-      })
-
+    try {
+      const  {nft}  = await this._metaplex
+        .nfts()
+        .create({
+          isCollection: true,
+          uri: "https://yyuf64d3dxl7pzwpyvwb24vqgztrxci5w3rvubbogt5s2d2m3weq.arweave.net/xihfcHsd1_fmz8VsHXKwNmcbiR2241oELjT7LQ9M3Yk",
+          name,
+          sellerFeeBasisPoints: 0, // Represents 5.00%.
+          ruleSet:null
+        })
+        // this._metaplex.nfts().lock({nftOrSft:'', authority})
+        // await this._metaplex.nfts().delegate({})
+        // await this._metaplex.nfts().freezeDelegatedNft({mintAddress: nft.address, delegateAuthority: ? })
+      return nft;
+    } catch (error) {
+      console.error(error)
+    }
   }
   public async getMagicEdenOwnerNFTS(walletOwnerAddress: string): Promise<any[]> {
     const uri = `${this.magicEdenApiProxy}&endpoint=wallets/${walletOwnerAddress}/tokens`
@@ -41,7 +53,6 @@ export class NftStoreService {
     const nfts: Nft[] = await getNFTsReq.json();
     return nfts
   }
-
 
   public async nftSellOrCancel(type: 'sell' | 'sell_cancel', { sellerAddress, auctionHouseAddress, tokenMint, tokenAccount, sol, expiry }: ListInstuction): Promise<{ tx: any, txSigned: any }> {
 
@@ -91,9 +102,9 @@ export class NftStoreService {
     // debugger
     try {
 
-      const uri = `${this.metaplexApiProxy}?env=${environment.solanaEnv}&walletAdress=${walletOwnerAddress}`
-      const getNFTsReq = await fetch(uri)
-      const metaPlexNfts: Nft[] = await getNFTsReq.json();
+      // const uri = `${this.metaplexApiProxy}?env=${environment.solanaEnv}&walletAdress=${walletOwnerAddress}`
+      // const getNFTsReq = await fetch(uri)
+      // const metaPlexNfts: Nft[] = await getNFTsReq.json();
 
       const magicEdenNfts: Nft[] = await this.getMagicEdenOwnerNFTS(walletOwnerAddress);
 
@@ -115,7 +126,7 @@ export class NftStoreService {
             {}
           )
         )
-      let allNft: Nft[] = await Promise.all(allSourcesNfts(metaPlexNfts, magicEdenNfts).map(async nft => {
+      let allNft: Nft[] = await Promise.all(allSourcesNfts(magicEdenNfts).map(async nft => {
         nft.floorPrice = await this._getFloorPrice(nft.collection);
         return nft;
       }
@@ -128,5 +139,18 @@ export class NftStoreService {
     return extendedNfts
 
   }
+  public async getAllOnwerNfts2(walletOwnerAddress): Promise<NFT2[]>{
+    const uri = `${this.heliusApiProxy}?=ownerAddress${walletOwnerAddress}`
+    const getNFTsReq = await fetch(uri)
+    const nfts: NFT2[] = await (await getNFTsReq.json()).items;
+    return nfts
+  }
 
+  public async getnftMetaData(nfts): Promise<any[]> {
+
+    const getNFTsReq = await fetch(this.metaDataProxy,{body:JSON.stringify({nfts}),method:'POST'});
+    const rnfts: Nft[] = await getNFTsReq.json() || {};
+
+    return rnfts
+  }
 }

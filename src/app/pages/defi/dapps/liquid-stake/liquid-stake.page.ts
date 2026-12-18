@@ -1,12 +1,14 @@
 import { Component } from '@angular/core';
 
-import {  map, Observable, shareReplay, Subject, Subscriber, Subscription, switchMap } from 'rxjs';
+import { map, Observable, shareReplay, Subject, Subscriber, Subscription, switchMap } from 'rxjs';
 import { StakeAccountExtended, WalletExtended } from 'src/app/models';
 import { StakePoolProvider, StakePoolStats } from './stake-pool.model';
 import { ActivatedRoute, Params } from '@angular/router';
 import { StakePoolStoreService } from './stake-pool-store.service';
-import { SolanaUtilsService, UtilsService } from 'src/app/services';
-
+import { SolanaUtilsService, TxInterceptService, UtilsService } from 'src/app/services';
+import { Title } from '@angular/platform-browser';
+import { LAMPORTS_PER_SOL, PublicKey } from '@solana/web3.js';
+import va from '@vercel/analytics';
 
 @Component({
   selector: 'app-liquid-stake',
@@ -18,10 +20,12 @@ export class LiquidStakePage {
   constructor(
     public stakePoolStore: StakePoolStoreService,
     private _solanaUtilsService: SolanaUtilsService,
-    // private _apiService: ApiService,
+    private _titleService: Title,
     private _utilService: UtilsService,
-    private _activeRoute: ActivatedRoute
-  ) { }
+    private _activeRoute: ActivatedRoute,
+    private _txInterceptService: TxInterceptService,
+  ) {
+  }
 
   public stakePoolsInfo: StakePoolProvider[] = [];
   public stakePoolStats: StakePoolStats;
@@ -34,6 +38,7 @@ export class LiquidStakePage {
     this._utilService.isNotNull,
     this._utilService.isNotUndefined,
     map((provider) => {
+
       this.currentProvider = provider
       this.tip = `
       SOL/${provider.tokenSymbol} exchange rate is determined by a formula:
@@ -44,19 +49,31 @@ export class LiquidStakePage {
       if (this.wallet) {
 
         this.initProviderSDK(this.currentProvider)
+        if (this.currentProvider.poolName.toLowerCase() === 'marinade') {
+
+          this.getMarinadeDelayedTicket()
+        } else {
+          // reset array
+          this.marinadeDelayedStake = []
+        }
+
       }
       return provider
     }))
   public stakeAccounts$: Observable<StakeAccountExtended[]> = this._solanaUtilsService.walletExtended$.pipe(
-   
+
     // accountStateChange used as trigger for re-render wallet related context
     switchMap(async (wallet: WalletExtended) => {
       if (wallet) {
-
         this.wallet = wallet;
         this.solBalance = wallet.balance
         if (this.currentProvider) {
           this.initProviderSDK(this.currentProvider)
+          this.marinadeDelayedStake = []
+          if (this.currentProvider.poolName.toLowerCase() === 'marinade') {
+            
+            this.getMarinadeDelayedTicket()
+          }
         }
         const stakeAccounts = await this._solanaUtilsService.getStakeAccountsByOwner(wallet.publicKey);
         const extendStakeAccount = await stakeAccounts.map(async (acc) => {
@@ -74,7 +91,7 @@ export class LiquidStakePage {
         })
         const extendStakeAccountRes = await Promise.all(extendStakeAccount);
         return extendStakeAccountRes;
-      }else{
+      } else {
         return null
       }
     }),
@@ -84,6 +101,7 @@ export class LiquidStakePage {
     try {
       if (currentProvider.poolName.toLowerCase() != 'marinade') {
         let info = await this.stakePoolStore.stakePoolSDK.stakePoolInfo(this._solanaUtilsService.connection, currentProvider.poolPublicKey);
+
         if (info.details.updateRequired) {
           await this.stakePoolStore.updateSolBlazePool();
         }
@@ -97,8 +115,9 @@ export class LiquidStakePage {
 
   private _queryParam$: Subscription;
   async ionViewWillEnter() {
+    this._titleService.setTitle('SolanaHub - Liquid staking')
     this._queryParam$ = this.initConfigStartup();
-    await this.stakePoolStore.getStakePoolsInfo()
+    this.stakePoolStore.getStakePoolsInfo()
   }
   ionViewWillLeave() {
     this._queryParam$.unsubscribe();
@@ -134,5 +153,68 @@ export class LiquidStakePage {
     this.stakingType = option
   }
 
+  public marinadeDelayedStake = []
 
+  public claim
+  public async getMarinadeDelayedTicket() {
+    const getRemainingTimeDays = (msLeft: number, abbreviated = true) => {
+      const days = Math.round(msLeft / 1000 / 60 / 60 / 24);
+      return abbreviated ? `${days}d` : `${days} day${days !== 1 ? "s" : ""}`;
+    };
+
+    const getRemainingTimeHours = (msLeft: number, abbreviated = true) => {
+      const hours = Math.round(msLeft / 1000 / 60 / 60);
+      return abbreviated ? `${hours}h` : `${hours} hour${hours !== 1 ? "s" : ""}`;
+    };
+
+    const getRemainingTimeMinutes = (msLeft: number, abbreviated = true) => {
+      const minutes = Math.round(msLeft / 1000 / 60);
+      return abbreviated
+        ? `${minutes}m`
+        : `${minutes} minute${minutes !== 1 ? "s" : ""}`;
+    };
+
+    const getRemainingTime = (msLeft: number, abbreviated = true) => {
+      const days = Math.round(msLeft / 1000 / 60 / 60 / 24);
+      if (days > 0) {
+        return getRemainingTimeDays(msLeft, abbreviated);
+      }
+
+      const hours = Math.round(msLeft / 1000 / 60 / 60);
+      if (hours > 0) {
+        return getRemainingTimeHours(msLeft, abbreviated);
+      }
+
+      return getRemainingTimeMinutes(msLeft, abbreviated);
+    };
+
+    try {
+      const tickets = await this.stakePoolStore.marinadeSDK.getDelayedUnstakeTickets(this.wallet.publicKey)
+      tickets.forEach((item, key) => {
+        const due = getRemainingTime(item.ticketDueDate.getTime() - Date.now(), false)
+        // @ts-ignore
+        item.due = due
+        item.ticketDue
+        // @ts-ignore
+        item.sol = Number(item.lamportsAmount.toString()) / LAMPORTS_PER_SOL
+        // @ts-ignore
+        item.account = key
+        this.marinadeDelayedStake.push(item)
+      })
+    } catch (error) {
+      console.error(error)
+    }
+  }
+  public processClaimTicket = false
+  public async claimTicket(account: PublicKey) {
+    this.processClaimTicket = true
+    try {
+      const { transaction } = await this.stakePoolStore.marinadeSDK.claim(account)
+      await this._txInterceptService.sendTx([transaction], this.wallet.publicKey,null,{message:'marinade claim delayed unstake'})
+
+    } catch (e) {
+      console.error(e);
+    }
+    this.processClaimTicket = false
+  }
 }
